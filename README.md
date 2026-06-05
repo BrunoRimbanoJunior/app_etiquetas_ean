@@ -143,4 +143,4 @@ Cada etiqueta é formatada como:
 
 ## 📝 Licença
 
-MIT
+GPL-3.0
