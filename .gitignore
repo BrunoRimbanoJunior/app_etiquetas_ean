@@ -12,11 +12,18 @@ dist
 dist-ssr
 *.local
 
+# Rust/Cargo
+src-tauri/target
+src-tauri/target-codex
+src-tauri/src-tauri
+target/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
 .idea
 .DS_Store
+**/.DS_Store
 *.suo
 *.ntvs*
 *.njsproj

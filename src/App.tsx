@@ -1,29 +1,12 @@
-import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
-import JsBarcode from "jsbarcode";
-import * as XLSX from "xlsx";
+import { useMemo, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import { open } from "@tauri-apps/plugin-dialog";
+import { FilePicker } from "./components/FilePicker";
+import { LabelEditor } from "./components/LabelEditor";
+import { LabelPreview } from "./components/LabelPreview";
+import { isValidEan13 } from "./lib/ean13";
+import type { ImportState, Label, LabelSettings, OrderItem, Product } from "./types";
 import "./App.css";
-
-type Product = {
-  code: string;
-  description: string;
-  application: string;
-  ean: string;
-};
-
-type OrderItem = {
-  code: string;
-  quantity: number;
-};
-
-type Label = Product & {
-  labelNumber: number;
-};
-
-type ImportState<T> = {
-  fileName: string;
-  rows: T[];
-  error: string;
-};
 
 const emptyProducts: ImportState<Product> = {
   fileName: "",
@@ -37,200 +20,81 @@ const emptyOrders: ImportState<OrderItem> = {
   error: "",
 };
 
-const headerAliases = {
-  code: ["codigo", "cod", "codproduto", "codigoproduto", "sku"],
-  description: ["descricao", "descriacao", "descr", "desc", "produto"],
-  application: ["aplicacao", "aplicaao", "aplic", "uso"],
-  ean: ["ean", "codigoean", "codigo_ean", "codigobarras", "codigodebarras"],
-  quantity: ["quantidade", "qtd", "qtde", "quant", "etiquetas"],
+const defaultLabelSettings: LabelSettings = {
+  codeFontSize: 14,
+  textFontSize: 11,
+  eanFontSize: 11,
+  barcodeHeight: 64,
+  barcodeWidth: 2,
+  contentWidth: 520,
+  topPadding: 0,
+  showProductCode: true,
+  showEanNumber: true,
 };
 
-function normalizeHeader(value: string) {
-  return value
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, "");
+const sampleLabel: Label = {
+  code: "PROD-001",
+  description: "PRODUTO EXEMPLO",
+  application: "USO GERAL",
+  ean: "7891234567895",
+  labelNumber: 1,
+};
+
+function fileNameFromPath(path: string) {
+  return path.split(/[\\/]/).pop() || path;
 }
 
-function normalizeCell(value: unknown) {
-  return String(value ?? "").trim();
-}
-
-function digitsOnly(value: string) {
-  return value.replace(/\D/g, "");
-}
-
-function calculateEan13CheckDigit(firstTwelveDigits: string) {
-  const sum = firstTwelveDigits
-    .split("")
-    .reduce((total, digit, index) => total + Number(digit) * (index % 2 === 0 ? 1 : 3), 0);
-
-  return String((10 - (sum % 10)) % 10);
-}
-
-function normalizeEan13(value: string) {
-  const digits = digitsOnly(value);
-
-  if (digits.length === 12) {
-    return `${digits}${calculateEan13CheckDigit(digits)}`;
-  }
-
-  return digits;
-}
-
-function isValidEan13(value: string) {
-  const ean = normalizeEan13(value);
-
-  if (!/^\d{13}$/.test(ean)) {
-    return false;
-  }
-
-  return calculateEan13CheckDigit(ean.slice(0, 12)) === ean[12];
-}
-
-function findColumn(headers: string[], aliases: string[]) {
-  const normalizedHeaders = headers.map(normalizeHeader);
-  const normalizedAliases = aliases.map(normalizeHeader);
-  const index = normalizedHeaders.findIndex((header) => normalizedAliases.includes(header));
-
-  return index >= 0 ? headers[index] : "";
-}
-
-function readFirstSheet(file: File) {
-  return new Promise<Record<string, unknown>[]>((resolve, reject) => {
-    const reader = new FileReader();
-
-    reader.onload = () => {
-      try {
-        const workbook = XLSX.read(reader.result, { type: "array" });
-        const firstSheetName = workbook.SheetNames[0];
-
-        if (!firstSheetName) {
-          reject(new Error("A planilha nao possui abas."));
-          return;
-        }
-
-        const sheet = workbook.Sheets[firstSheetName];
-        const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, {
-          defval: "",
-          raw: false,
-        });
-
-        resolve(rows);
-      } catch (error) {
-        reject(error);
-      }
-    };
-
-    reader.onerror = () => reject(new Error("Nao foi possivel ler o arquivo selecionado."));
-    reader.readAsArrayBuffer(file);
+async function chooseSpreadsheet() {
+  const selected = await open({
+    multiple: false,
+    filters: [{ name: "Planilhas Excel", extensions: ["xlsx", "xls", "xlsm"] }],
   });
-}
 
-function getHeaders(rows: Record<string, unknown>[]) {
-  return Array.from(new Set(rows.flatMap((row) => Object.keys(row))));
-}
-
-function parseProducts(rows: Record<string, unknown>[]) {
-  const headers = getHeaders(rows);
-  const codeColumn = findColumn(headers, headerAliases.code);
-  const descriptionColumn = findColumn(headers, headerAliases.description);
-  const applicationColumn = findColumn(headers, headerAliases.application);
-  const eanColumn = findColumn(headers, headerAliases.ean);
-
-  if (!codeColumn || !descriptionColumn || !applicationColumn || !eanColumn) {
-    throw new Error(
-      "A planilha de produtos precisa ter as colunas codigo, descricao, aplicacao e codigo ean.",
-    );
-  }
-
-  return rows
-    .map((row) => ({
-      code: normalizeCell(row[codeColumn]),
-      description: normalizeCell(row[descriptionColumn]),
-      application: normalizeCell(row[applicationColumn]),
-      ean: normalizeEan13(normalizeCell(row[eanColumn])),
-    }))
-    .filter((product) => product.code);
-}
-
-function parseOrders(rows: Record<string, unknown>[]) {
-  const headers = getHeaders(rows);
-  const codeColumn = findColumn(headers, headerAliases.code);
-  const quantityColumn = findColumn(headers, headerAliases.quantity);
-
-  if (!codeColumn || !quantityColumn) {
-    throw new Error("A planilha de quantidades precisa ter as colunas codigo e quantidade.");
-  }
-
-  return rows
-    .map((row) => ({
-      code: normalizeCell(row[codeColumn]),
-      quantity: Number(digitsOnly(normalizeCell(row[quantityColumn]))),
-    }))
-    .filter((item) => item.code && item.quantity > 0);
-}
-
-function Barcode({ value }: { value: string }) {
-  const barcodeRef = useRef<SVGSVGElement | null>(null);
-
-  useEffect(() => {
-    if (!barcodeRef.current) {
-      return;
-    }
-
-    JsBarcode(barcodeRef.current, value, {
-      format: "EAN13",
-      displayValue: false,
-      margin: 0,
-      height: 64,
-      width: 2,
-    });
-  }, [value]);
-
-  return <svg className="barcode" ref={barcodeRef} aria-label={`Codigo de barras ${value}`} />;
+  return typeof selected === "string" ? selected : "";
 }
 
 function App() {
   const [products, setProducts] = useState<ImportState<Product>>(emptyProducts);
   const [orders, setOrders] = useState<ImportState<OrderItem>>(emptyOrders);
+  const [settings, setSettings] = useState<LabelSettings>(defaultLabelSettings);
+  const [isLoadingProducts, setIsLoadingProducts] = useState(false);
+  const [isLoadingOrders, setIsLoadingOrders] = useState(false);
 
-  async function handleProductsFile(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
+  async function selectProductsFile() {
+    const path = await chooseSpreadsheet();
+    if (!path) return;
 
-    if (!file) {
-      return;
-    }
-
+    setIsLoadingProducts(true);
     try {
-      const rows = await readFirstSheet(file);
-      setProducts({ fileName: file.name, rows: parseProducts(rows), error: "" });
+      const rows = await invoke<Product[]>("import_products", { path });
+      setProducts({ fileName: fileNameFromPath(path), rows, error: "" });
     } catch (error) {
       setProducts({
-        fileName: file.name,
+        fileName: fileNameFromPath(path),
         rows: [],
-        error: error instanceof Error ? error.message : "Erro ao importar produtos.",
+        error: String(error || "Erro ao importar produtos."),
       });
+    } finally {
+      setIsLoadingProducts(false);
     }
   }
 
-  async function handleOrdersFile(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
+  async function selectOrdersFile() {
+    const path = await chooseSpreadsheet();
+    if (!path) return;
 
-    if (!file) {
-      return;
-    }
-
+    setIsLoadingOrders(true);
     try {
-      const rows = await readFirstSheet(file);
-      setOrders({ fileName: file.name, rows: parseOrders(rows), error: "" });
+      const rows = await invoke<OrderItem[]>("import_orders", { path });
+      setOrders({ fileName: fileNameFromPath(path), rows, error: "" });
     } catch (error) {
       setOrders({
-        fileName: file.name,
+        fileName: fileNameFromPath(path),
         rows: [],
-        error: error instanceof Error ? error.message : "Erro ao importar quantidades.",
+        error: String(error || "Erro ao importar quantidades."),
       });
+    } finally {
+      setIsLoadingOrders(false);
     }
   }
 
@@ -270,88 +134,104 @@ function App() {
   }, [orders.rows, productsByCode]);
 
   const canPrint = labels.length > 0;
+  const hasErrors = missingProducts.length > 0 || productsWithInvalidEan.length > 0;
 
   return (
     <main className="app">
       <section className="toolbar">
         <div>
-          <p className="eyebrow">Gerador de etiquetas</p>
-          <h1>Etiquetas EAN-13</h1>
+          <p className="eyebrow">Gerador de Etiquetas</p>
+          <h1>EAN-13</h1>
         </div>
-        <button type="button" disabled={!canPrint} onClick={() => window.print()}>
-          Imprimir
+        <button 
+          type="button" 
+          disabled={!canPrint} 
+          onClick={() => window.print()}
+          className="print-button"
+        >
+          🖨️ Imprimir
         </button>
       </section>
 
       <section className="import-grid" aria-label="Importacao de planilhas">
-        <label className="import-box">
-          <span>Cadastro de produtos</span>
-          <small>Colunas: codigo, descricao, aplicacao, codigo ean</small>
-          <input type="file" accept=".xlsx,.xls,.csv" onChange={handleProductsFile} />
-          {products.fileName && <strong>{products.fileName}</strong>}
-        </label>
-
-        <label className="import-box">
-          <span>Quantidade por produto</span>
-          <small>Colunas: codigo, quantidade</small>
-          <input type="file" accept=".xlsx,.xls,.csv" onChange={handleOrdersFile} />
-          {orders.fileName && <strong>{orders.fileName}</strong>}
-        </label>
+        <FilePicker
+          title="Cadastro de Produtos"
+          description="Colunas: codigo, descricao, aplicacao, ean"
+          fileName={products.fileName}
+          error={products.error}
+          onSelect={selectProductsFile}
+          isLoading={isLoadingProducts}
+          count={products.rows.length}
+        />
+        <FilePicker
+          title="Pedidos"
+          description="Colunas: codigo, quantidade"
+          fileName={orders.fileName}
+          error={orders.error}
+          onSelect={selectOrdersFile}
+          isLoading={isLoadingOrders}
+          count={orders.rows.length}
+        />
       </section>
 
-      <section className="status-grid" aria-label="Resumo">
-        <div>
-          <span>Produtos</span>
-          <strong>{products.rows.length}</strong>
+      <section className="stats-grid" aria-label="Resumo de dados">
+        <div className="stat-card">
+          <span className="stat-label">Produtos Importados</span>
+          <strong className="stat-value">{products.rows.length}</strong>
         </div>
-        <div>
-          <span>Itens solicitados</span>
-          <strong>{orders.rows.length}</strong>
+        <div className="stat-card">
+          <span className="stat-label">Itens no Pedido</span>
+          <strong className="stat-value">{orders.rows.length}</strong>
         </div>
-        <div>
-          <span>Etiquetas geradas</span>
-          <strong>{labels.length}</strong>
+        <div className="stat-card">
+          <span className="stat-label">Etiquetas a Gerar</span>
+          <strong className="stat-value">{labels.length}</strong>
         </div>
       </section>
 
-      {(products.error || orders.error || missingProducts.length > 0 || productsWithInvalidEan.length > 0) && (
-        <section className="alerts" aria-label="Avisos">
-          {products.error && <p>{products.error}</p>}
-          {orders.error && <p>{orders.error}</p>}
+      {hasErrors && (
+        <section className="alerts" aria-label="Avisos e Erros">
           {missingProducts.length > 0 && (
-            <p>
-              Codigos nao encontrados no cadastro:{" "}
-              {missingProducts.map((item) => item.code).join(", ")}
-            </p>
+            <div className="alert alert-warning">
+              <strong>⚠️ Códigos não encontrados:</strong>
+              <p>{missingProducts.map((item) => item.code).join(", ")}</p>
+            </div>
           )}
           {productsWithInvalidEan.length > 0 && (
-            <p>
-              Produtos com EAN-13 invalido:{" "}
-              {productsWithInvalidEan.map((product) => product.code).join(", ")}
-            </p>
+            <div className="alert alert-error">
+              <strong>❌ EAN-13 inválido:</strong>
+              <p>{productsWithInvalidEan.map((product) => product.code).join(", ")}</p>
+            </div>
           )}
         </section>
       )}
 
-      <section className="preview-header">
-        <h2>Previa</h2>
-        <p>{canPrint ? "Cada etiqueta sera impressa em uma pagina." : "Importe as duas planilhas."}</p>
-      </section>
+      {canPrint && (
+        <section className="preview-section">
+          <div className="preview-header">
+            <h2>Prévia de Impressão</h2>
+            <p>Total: {labels.length} etiqueta(s) - Cada etiqueta será impressa em uma página</p>
+          </div>
 
-      <section className="label-stack" aria-label="Previa das etiquetas">
-        {labels.map((label) => (
-          <article className="label-page" key={`${label.code}-${label.labelNumber}`}>
-            <div className="label-content">
-              <p className="product-code">{label.code}</p>
-              <p className="product-text">
-                {label.description} {label.application}
-              </p>
-              <Barcode value={label.ean} />
-              <p className="ean-number">{label.ean}</p>
-            </div>
-          </article>
-        ))}
-      </section>
+          <section className="label-stack" aria-label="Prévia das etiquetas">
+            {labels.map((label) => (
+              <LabelPreview key={`${label.code}-${label.labelNumber}`} label={label} settings={settings} />
+            ))}
+          </section>
+        </section>
+      )}
+
+      {!canPrint && (products.rows.length === 0 || orders.rows.length === 0) && (
+        <section className="empty-state">
+          <div className="empty-state-content">
+            <p className="empty-state-icon">📋</p>
+            <h3>Pronto para gerar etiquetas?</h3>
+            <p>Importe os arquivos de produtos e pedidos para começar.</p>
+          </div>
+        </section>
+      )}
+
+      <LabelEditor settings={settings} previewLabel={labels[0] ?? sampleLabel} onChange={setSettings} />
     </main>
   );
 }
