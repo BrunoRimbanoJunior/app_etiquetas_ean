@@ -21,12 +21,12 @@ const emptyOrders: ImportState<OrderItem> = {
 };
 
 const defaultLabelSettings: LabelSettings = {
-  codeFontSize: 14,
-  textFontSize: 11,
-  eanFontSize: 11,
-  barcodeHeight: 64,
+  codeFontSize: 13,
+  textFontSize: 10,
+  eanFontSize: 10,
+  barcodeHeight: 56,
   barcodeWidth: 2,
-  contentWidth: 520,
+  contentWidth: 360,
   topPadding: 0,
   showProductCode: true,
   showEanNumber: true,
@@ -156,7 +156,7 @@ function App() {
       <section className="import-grid" aria-label="Importacao de planilhas">
         <FilePicker
           title="Cadastro de Produtos"
-          description="Colunas: codigo, descricao, aplicacao, ean"
+          description="Colunas: codigo, descricao, aplicacao, ean/gtin"
           fileName={products.fileName}
           error={products.error}
           onSelect={selectProductsFile}
@@ -165,7 +165,7 @@ function App() {
         />
         <FilePicker
           title="Pedidos"
-          description="Colunas: codigo, quantidade"
+          description="Colunas: codigo ou Nº do item, quantidade"
           fileName={orders.fileName}
           error={orders.error}
           onSelect={selectOrdersFile}
@@ -173,6 +173,8 @@ function App() {
           count={orders.rows.length}
         />
       </section>
+
+      <LabelEditor settings={settings} previewLabel={labels[0] ?? sampleLabel} onChange={setSettings} />
 
       <section className="stats-grid" aria-label="Resumo de dados">
         <div className="stat-card">
@@ -230,8 +232,6 @@ function App() {
           </div>
         </section>
       )}
-
-      <LabelEditor settings={settings} previewLabel={labels[0] ?? sampleLabel} onChange={setSettings} />
     </main>
   );
 }

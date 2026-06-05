@@ -110,7 +110,7 @@ fn find_column(headers: &[String], aliases: &[&str]) -> Option<usize> {
 
 fn read_sheet(path: &str) -> Result<Vec<Vec<String>>, String> {
     let path = Path::new(path);
-    
+
     if !path.exists() {
         return Err("Arquivo nao encontrado.".to_string());
     }
@@ -135,7 +135,7 @@ fn read_sheet(path: &str) -> Result<Vec<Vec<String>>, String> {
 #[tauri::command]
 pub fn import_products(path: String) -> Result<Vec<ProductRow>, String> {
     let rows = read_sheet(&path)?;
-    
+
     if rows.is_empty() {
         return Err("A planilha de produtos esta vazia.".to_string());
     }
@@ -146,20 +146,61 @@ pub fn import_products(path: String) -> Result<Vec<ProductRow>, String> {
         .map(|header| normalize_header(header))
         .collect::<Vec<_>>();
 
-    let code_col = find_column(&headers, &["codigo", "cod", "codproduto", "codigoproduto", "sku"])
-        .ok_or_else(|| "Coluna codigo nao encontrada. Use: codigo, cod, codproduto ou sku.".to_string())?;
-    let description_col = find_column(&headers, &["descricao", "descriacao", "descr", "desc", "produto"])
-        .ok_or_else(|| "Coluna descricao nao encontrada. Use: descricao, descr, desc ou produto.".to_string())?;
+    let code_col = find_column(
+        &headers,
+        &[
+            "codigo",
+            "cod",
+            "codproduto",
+            "codigoproduto",
+            "sku",
+            "n do item",
+            "nº do item",
+            "numero do item",
+            "item",
+        ],
+    )
+    .ok_or_else(|| {
+        "Coluna codigo nao encontrada. Use: codigo, cod, codproduto ou sku.".to_string()
+    })?;
+    let description_col = find_column(
+        &headers,
+        &["descricao", "descriacao", "descr", "desc", "produto"],
+    )
+    .ok_or_else(|| {
+        "Coluna descricao nao encontrada. Use: descricao, descr, desc ou produto.".to_string()
+    })?;
     let application_col = find_column(&headers, &["aplicacao", "aplicaao", "aplic", "uso"])
-        .ok_or_else(|| "Coluna aplicacao nao encontrada. Use: aplicacao, aplic ou uso.".to_string())?;
-    let ean_col = find_column(&headers, &["ean", "codigoean", "codigo_ean", "codigobarras", "codigodebarras"])
-        .ok_or_else(|| "Coluna codigo ean nao encontrada. Use: ean, codigoean ou codigobarras.".to_string())?;
+        .ok_or_else(|| {
+            "Coluna aplicacao nao encontrada. Use: aplicacao, aplic ou uso.".to_string()
+        })?;
+    let ean_col = find_column(
+        &headers,
+        &[
+            "ean",
+            "gtin",
+            "ean/gtin",
+            "codigoean",
+            "codigo_ean",
+            "codigobarras",
+            "codigodebarras",
+            "codigo de barras",
+        ],
+    )
+    .ok_or_else(|| {
+        "Coluna codigo ean nao encontrada. Use: ean, gtin, ean/gtin ou codigobarras.".to_string()
+    })?;
 
     Ok(rows
         .iter()
         .skip(1)
         .filter_map(|row| {
-            let code = row.get(code_col).cloned().unwrap_or_default().trim().to_string();
+            let code = row
+                .get(code_col)
+                .cloned()
+                .unwrap_or_default()
+                .trim()
+                .to_string();
             if code.is_empty() {
                 return None;
             }
@@ -192,7 +233,7 @@ pub fn import_products(path: String) -> Result<Vec<ProductRow>, String> {
 #[tauri::command]
 pub fn import_orders(path: String) -> Result<Vec<OrderRow>, String> {
     let rows = read_sheet(&path)?;
-    
+
     if rows.is_empty() {
         return Err("A planilha de quantidades esta vazia.".to_string());
     }
@@ -203,19 +244,48 @@ pub fn import_orders(path: String) -> Result<Vec<OrderRow>, String> {
         .map(|header| normalize_header(header))
         .collect::<Vec<_>>();
 
-    let code_col = find_column(&headers, &["codigo", "cod", "codproduto", "codigoproduto", "sku"])
-        .ok_or_else(|| "Coluna codigo nao encontrada. Use: codigo, cod, codproduto ou sku.".to_string())?;
-    let quantity_col = find_column(&headers, &["quantidade", "qtd", "qtde", "quant", "etiquetas"])
-        .ok_or_else(|| "Coluna quantidade nao encontrada. Use: quantidade, qtd, qtde ou etiquetas.".to_string())?;
+    let code_col = find_column(
+        &headers,
+        &[
+            "codigo",
+            "cod",
+            "codproduto",
+            "codigoproduto",
+            "sku",
+            "n do item",
+            "nº do item",
+            "numero do item",
+            "item",
+        ],
+    )
+    .ok_or_else(|| {
+        "Coluna codigo nao encontrada. Use: codigo, cod, sku ou numero do item.".to_string()
+    })?;
+    let quantity_col = find_column(
+        &headers,
+        &["quantidade", "qtd", "qtde", "quant", "etiquetas"],
+    )
+    .ok_or_else(|| {
+        "Coluna quantidade nao encontrada. Use: quantidade, qtd, qtde ou etiquetas.".to_string()
+    })?;
 
     Ok(rows
         .iter()
         .skip(1)
         .filter_map(|row| {
-            let code = row.get(code_col).cloned().unwrap_or_default().trim().to_string();
-            let quantity = digits_only(row.get(quantity_col).map(String::as_str).unwrap_or_default())
-                .parse::<u32>()
-                .unwrap_or(0);
+            let code = row
+                .get(code_col)
+                .cloned()
+                .unwrap_or_default()
+                .trim()
+                .to_string();
+            let quantity = digits_only(
+                row.get(quantity_col)
+                    .map(String::as_str)
+                    .unwrap_or_default(),
+            )
+            .parse::<u32>()
+            .unwrap_or(0);
 
             if code.is_empty() || quantity == 0 {
                 return None;
