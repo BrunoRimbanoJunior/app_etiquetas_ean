@@ -4,6 +4,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { FilePicker } from "./components/FilePicker";
 import { LabelEditor } from "./components/LabelEditor";
 import { LabelPreview } from "./components/LabelPreview";
+import { OrderItemsInput } from "./components/OrderItemsInput";
 import { isValidEan13 } from "./lib/ean13";
 import type { ImportState, Label, LabelSettings, OrderItem, Product } from "./types";
 import "./App.css";
@@ -98,6 +99,10 @@ function App() {
     }
   }
 
+  function updateManualOrders(rows: OrderItem[]) {
+    setOrders({ fileName: "", rows, error: "" });
+  }
+
   const productsByCode = useMemo(
     () => new Map(products.rows.map((product) => [product.code, product])),
     [products.rows],
@@ -163,14 +168,13 @@ function App() {
           isLoading={isLoadingProducts}
           count={products.rows.length}
         />
-        <FilePicker
-          title="Pedidos"
-          description="Colunas: codigo ou Nº do item, quantidade"
+        <OrderItemsInput
           fileName={orders.fileName}
+          rows={orders.rows}
           error={orders.error}
-          onSelect={selectOrdersFile}
+          onSelectFile={selectOrdersFile}
+          onManualRowsChange={updateManualOrders}
           isLoading={isLoadingOrders}
-          count={orders.rows.length}
         />
       </section>
 
@@ -228,7 +232,7 @@ function App() {
           <div className="empty-state-content">
             <p className="empty-state-icon">📋</p>
             <h3>Pronto para gerar etiquetas?</h3>
-            <p>Importe os arquivos de produtos e pedidos para começar.</p>
+            <p>Importe o cadastro de produtos e informe os itens por planilha ou digitacao manual.</p>
           </div>
         </section>
       )}

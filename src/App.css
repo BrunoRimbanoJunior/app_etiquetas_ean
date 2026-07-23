@@ -222,6 +222,200 @@ h2 {
   background: rgba(239, 68, 68, 0.02);
 }
 
+/* Entrada de pedidos */
+
+.order-input {
+  background: white;
+  padding: 20px;
+  border-radius: 8px;
+  border: 2px dashed var(--border-color);
+  transition: var(--transition);
+}
+
+.order-input.loaded {
+  border-style: solid;
+  border-color: var(--success-color);
+  background: rgba(16, 185, 129, 0.02);
+}
+
+.order-input.error {
+  border-color: var(--error-color);
+  background: rgba(239, 68, 68, 0.02);
+}
+
+.order-input-header {
+  margin-bottom: 16px;
+}
+
+.order-input-header h3 {
+  margin: 0 0 4px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.order-input-header p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.order-input-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.file-status {
+  padding: 8px;
+  border-radius: 4px;
+  background: #f0f9ff;
+}
+
+.file-status-title,
+.file-status-name {
+  margin: 0;
+  font-size: 12px;
+}
+
+.file-status-title {
+  margin-bottom: 4px;
+  color: #0369a1;
+  font-weight: 600;
+}
+
+.file-status-name {
+  color: #0c4a6e;
+  word-break: break-word;
+}
+
+.manual-order-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 112px auto;
+  gap: 12px;
+  align-items: end;
+  padding-top: 16px;
+  border-top: 1px solid var(--border-color);
+}
+
+.manual-order-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.manual-order-form input {
+  width: 100%;
+  height: 38px;
+  padding: 7px 9px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  color: var(--text-primary);
+  background: white;
+}
+
+.order-input-error {
+  margin-top: 12px;
+  padding: 8px;
+  border-radius: 4px;
+  background: #fef2f2;
+}
+
+.order-input-error p {
+  margin: 0;
+  color: #7f1d1d;
+  font-size: 12px;
+}
+
+.order-items {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border-color);
+}
+
+.order-items-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.secondary-button:not(:disabled) {
+  background: white;
+  color: var(--primary-color);
+  border-color: var(--primary-color);
+}
+
+.secondary-button:not(:disabled):hover {
+  background: #eff6ff;
+  color: var(--primary-hover);
+  border-color: var(--primary-hover);
+}
+
+.order-items-table {
+  max-height: 220px;
+  overflow-y: auto;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background: white;
+}
+
+.order-items-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 64px 86px;
+  gap: 10px;
+  align-items: center;
+  min-height: 38px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.order-items-row:last-child {
+  border-bottom: none;
+}
+
+.order-items-row > span:first-child {
+  overflow-wrap: anywhere;
+}
+
+.order-items-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--bg-primary);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.link-button {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  font-size: 12px;
+}
+
+.link-button:not(:disabled) {
+  background: transparent;
+  color: var(--primary-color);
+  border-color: transparent;
+}
+
+.link-button:not(:disabled):hover {
+  background: transparent;
+  color: var(--primary-hover);
+  box-shadow: none;
+  text-decoration: underline;
+}
+
 /* Estado Vazio */
 
 .empty-state {
@@ -482,6 +676,19 @@ h2 {
     margin-bottom: 16px;
   }
 
+  .manual-order-form {
+    grid-template-columns: 1fr;
+  }
+
+  .manual-order-form button {
+    width: 100%;
+  }
+
+  .order-items-row {
+    grid-template-columns: minmax(0, 1fr) 52px 74px;
+    gap: 8px;
+  }
+
   .stat-card {
     padding: 16px;
   }
@@ -550,6 +757,6 @@ h2 {
 
   .label-content {
     width: 100%;
-    padding-top: 0;
+    padding-top: var(--label-top-padding, 0);
   }
 }
