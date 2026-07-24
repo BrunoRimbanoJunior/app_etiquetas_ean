@@ -16,13 +16,6 @@ pub struct OrderRow {
     pub quantity: u32,
 }
 
-#[derive(Debug, Serialize)]
-pub struct ImportStats {
-    pub total_rows: u32,
-    pub valid_rows: u32,
-    pub skipped_rows: u32,
-}
-
 fn normalize_header(value: &str) -> String {
     value
         .trim()
