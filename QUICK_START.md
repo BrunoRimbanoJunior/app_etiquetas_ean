@@ -13,10 +13,10 @@ pnpm install
 pnpm tauri dev
 ```
 
-### 3. Prepare seus Arquivos Excel
+### 3. Cadastro e Pedidos
 
-#### Arquivo 1: Cadastro de Produtos
-Crie um arquivo Excel com as colunas:
+#### Cadastro de Produtos no Google
+O cadastro é carregado automaticamente da [planilha configurada](https://docs.google.com/spreadsheets/d/1niwSFhcEdQNmf90mDVd0OAcrO2Ukc8xX/edit?gid=1189902195#gid=1189902195), aba **Planilha1**, sempre que o aplicativo abre. Mantenha a leitura por link habilitada e as colunas:
 - **Código** (nome qualquer: codigo, cod, sku, etc)
 - **Descrição** (desc, descricao, etc)
 - **Aplicação** (aplic, uso, aplicacao, etc)
@@ -43,10 +43,10 @@ codigo | quantidade
 
 ### 4. Use o Aplicativo
 
-1. Clique em **Selecionar Arquivo** na seção "Cadastro de Produtos"
-2. Escolha seu arquivo Excel de produtos
-3. Clique em **Selecionar Arquivo** na seção "Pedidos"
-4. Escolha seu arquivo de pedidos
+1. Abra o aplicativo conectado à internet
+2. Aguarde o status **Dados atualizados** no cadastro de produtos
+3. Digite os códigos e quantidades ou clique em **Selecionar Arquivo** na seção de pedidos
+4. Para buscar alterações no cadastro durante o uso, clique em **Ferramentas → Atualizar Dados**
 5. Revise os dados no resumo
 6. Clique em **🖨️ Imprimir** para gerar as etiquetas
 7. Use Cmd+P (Mac) ou Ctrl+P (Windows) para imprimir em PDF
@@ -56,6 +56,7 @@ codigo | quantidade
 ### ✅ O que o App Faz Automaticamente
 
 - ✨ Normaliza nomes de coluna (ignora acentos e caixa)
+- ✨ Atualiza produtos pelo Google ao abrir e salva a última versão para uso sem internet
 - ✨ Calcula dígito verificador para EAN com 12 dígitos
 - ✨ Valida todos os EAN-13
 - ✨ Mapeia produtos para pedidos
@@ -63,7 +64,7 @@ codigo | quantidade
 
 ### ⚠️ Requisitos de Dados
 
-- Arquivos devem ser Excel (.xlsx, .xls, .xlsm)
+- Arquivos de pedidos devem ser Excel (.xlsx, .xls, .xlsm); o cadastro vem do Google
 - Primeira linha deve ser o cabeçalho
 - Códigos não podem estar vazios
 - EAN deve ter 12 ou 13 dígitos (apenas números)
@@ -94,6 +95,7 @@ pnpm tauri build
 | "Coluna não encontrada" | Verifique os nomes das colunas (veja aliases aceitos) |
 | "EAN inválido" | EAN deve ter 12 ou 13 dígitos, sem caracteres especiais |
 | Arquivo não abre | Use apenas formatos Excel |
+| Falha ao atualizar produtos | Verifique a internet e o compartilhamento de leitura por link; use **Ferramentas → Atualizar Dados** para tentar novamente. Os últimos dados salvos continuam disponíveis. |
 | Codigos não encontrados | Certifique-se que os códigos nos dois arquivos combinam |
 
 ## 📋 Exemplo Completo

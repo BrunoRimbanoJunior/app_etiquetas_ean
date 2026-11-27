@@ -4,7 +4,10 @@ Um aplicativo desktop leve e funcional para gerar etiquetas de produtos com cód
 
 ## 📋 Funcionalidades
 
-- ✅ Importação de planilhas Excel (cadastro de produtos e pedidos)
+- ✅ Cadastro de produtos atualizado automaticamente pela planilha Google ao abrir o app
+- ✅ Menu de ferramentas com a opção **Atualizar Dados**
+- ✅ Última atualização salva localmente para uso sem internet
+- ✅ Pedidos por planilha Excel ou digitação manual
 - ✅ Validação automática de dados e EAN-13
 - ✅ Geração de etiquetas para impressão
 - ✅ Suporte a múltiplos formatos Excel (.xlsx, .xls, .xlsm)
@@ -14,7 +17,15 @@ Um aplicativo desktop leve e funcional para gerar etiquetas de produtos com cód
 
 ## 📄 Formato das Planilhas
 
-### Planilha 1: Cadastro de Produtos
+### Cadastro de Produtos no Google
+
+Fonte configurada: [LISTA_DE_PRODUTOS](https://docs.google.com/spreadsheets/d/1niwSFhcEdQNmf90mDVd0OAcrO2Ukc8xX/edit?gid=1189902195#gid=1189902195), aba **Planilha1** (`gid=1189902195`).
+
+O aplicativo busca essa aba ao abrir, em segundo plano. Para buscar novamente durante o uso, clique no ícone de ferramentas e em **Atualizar Dados**. O cadastro mostra a quantidade de produtos, o andamento e a data/hora da última atualização bem-sucedida. Os pedidos digitados ou importados são preservados ao atualizar o cadastro.
+
+A fonte permite atualmente leitura para qualquer pessoa com o link. Essa permissão precisa continuar disponível para a atualização sem login. O link abre um `.xlsx` armazenado no Drive; a integração lê a exportação da aba indicada e também funciona se o arquivo passar a ser uma planilha nativa Google com o mesmo ID e `gid`.
+
+Após cada atualização bem-sucedida, o app salva uma cópia em sua pasta de dados (`products-google-1189902195.json`). Se faltar internet, houver erro de acesso ou a planilha estiver inválida/vazia, ele avisa e mantém a última versão carregada. Na primeira execução, é necessário estar conectado para obter o cadastro. Se o cache não puder ser salvo, os novos dados continuam disponíveis na sessão e um aviso é exibido.
 
 Deve conter as seguintes colunas (qualquer ordem):
 
@@ -71,8 +82,8 @@ pnpm tauri build
 
 ### Uso
 
-1. Selecione o arquivo de **cadastro de produtos**
-2. Selecione o arquivo de **pedidos**
+1. Abra o aplicativo e aguarde a atualização do **cadastro de produtos** pelo Google
+2. Informe os itens e quantidades manualmente ou selecione o arquivo de **pedidos**
 3. Revise o resumo de dados e alertas
 4. Clique em **Imprimir** para gerar as etiquetas
 
@@ -84,6 +95,12 @@ pnpm check
 
 # Build apenas do frontend
 pnpm build
+
+# Testes do backend (cache)
+cargo test --manifest-path src-tauri/Cargo.toml --lib
+
+# Teste opcional com a planilha real (requer internet)
+cargo test --manifest-path src-tauri/Cargo.toml --lib live_google_download -- --ignored --nocapture
 
 # Preview do build
 pnpm preview
@@ -125,6 +142,7 @@ Cada etiqueta é formatada como:
 - `@tauri-apps/plugin-opener`: Abrir arquivo
 - `jsbarcode`: Gerador de código de barras
 - `calamine`: Parser de planilhas Excel
+- `reqwest`: Download HTTPS da aba de produtos no Google
 
 ## 💡 Dicas de Uso
 

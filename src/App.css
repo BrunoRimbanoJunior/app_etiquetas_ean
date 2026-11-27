@@ -66,6 +66,78 @@ button:disabled {
   min-width: 120px;
 }
 
+.toolbar-actions,
+.tools-trigger {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.tools-menu {
+  position: relative;
+}
+
+.tools-options {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 10;
+  min-width: 200px;
+  padding: 6px;
+  background: white;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  box-shadow: var(--shadow-md);
+}
+
+.tools-options button {
+  width: 100%;
+  text-align: left;
+}
+
+.product-source {
+  padding: 20px;
+  background: white;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+}
+
+.product-source.error {
+  border-color: var(--warning-color);
+}
+
+.product-source h3 {
+  margin-bottom: 4px;
+  font-size: 15px;
+}
+
+.product-source > p {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.product-sync-status {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 16px 0;
+  padding: 12px;
+  border-radius: 6px;
+  background: #f0f9ff;
+  color: #0c4a6e;
+  font-size: 13px;
+}
+
+.product-source .sync-warning {
+  margin-top: 12px;
+  color: #78350f;
+}
+
+button:focus-visible {
+  outline: 3px solid var(--primary-color);
+  outline-offset: 3px;
+}
+
 h1,
 h2,
 p {
@@ -662,6 +734,11 @@ h2 {
 
   .print-button {
     width: 100%;
+  }
+
+  .toolbar-actions {
+    width: 100%;
+    flex-wrap: wrap;
   }
 
   .import-grid {

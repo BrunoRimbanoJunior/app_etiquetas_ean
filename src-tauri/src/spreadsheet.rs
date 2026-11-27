@@ -1,8 +1,9 @@
-use calamine::{open_workbook_auto, Data, Reader};
-use serde::Serialize;
+use calamine::{open_workbook_auto, open_workbook_auto_from_rs, Data, Reader};
+use serde::{Deserialize, Serialize};
+use std::io::Cursor;
 use std::path::Path;
 
-#[derive(Debug, Serialize, Clone)]
+#[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct ProductRow {
     pub code: String,
     pub description: String,
@@ -128,7 +129,33 @@ fn read_sheet(path: &str) -> Result<Vec<Vec<String>>, String> {
 #[tauri::command]
 pub fn import_products(path: String) -> Result<Vec<ProductRow>, String> {
     let rows = read_sheet(&path)?;
+    parse_products(&rows)
+}
 
+pub fn products_from_bytes(bytes: Vec<u8>) -> Result<Vec<ProductRow>, String> {
+    let mut workbook = open_workbook_auto_from_rs(Cursor::new(bytes)).map_err(|_| {
+        "O Google não retornou uma planilha válida. Verifique a permissão de leitura pelo link."
+            .to_string()
+    })?;
+    let range = workbook
+        .worksheet_range_at(0)
+        .ok_or_else(|| "A planilha não possui abas.".to_string())?
+        .map_err(|error| format!("Não foi possível ler a aba de produtos: {error}"))?;
+    let rows = range
+        .rows()
+        .map(|row| row.iter().map(|cell| cell_text(Some(cell))).collect())
+        .collect::<Vec<Vec<String>>>();
+    let products = parse_products(&rows)?;
+    if products.is_empty() {
+        return Err(
+            "A planilha não contém produtos com código e EAN. Os dados anteriores foram mantidos."
+                .to_string(),
+        );
+    }
+    Ok(products)
+}
+
+fn parse_products(rows: &[Vec<String>]) -> Result<Vec<ProductRow>, String> {
     if rows.is_empty() {
         return Err("A planilha de produtos esta vazia.".to_string());
     }
@@ -287,4 +314,43 @@ pub fn import_orders(path: String) -> Result<Vec<OrderRow>, String> {
             Some(OrderRow { code, quantity })
         })
         .collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn google_headers_preserve_codes_accents_and_ean() {
+        let rows = vec![
+            vec!["CODIGO", "GRUPO", "DESCRIÇÃO", "APLICAÇÃO", "EAN/GTIN"],
+            vec![
+                "001",
+                "PEÇAS",
+                "Peça de reposição",
+                "Uso geral",
+                "7898778850018",
+            ],
+            vec!["002", "PEÇAS", "Outro produto", "Uso geral", "789123456789"],
+            vec!["", "", "", "", ""],
+            vec!["003", "PEÇAS", "Sem EAN", "Uso geral", ""],
+        ]
+        .into_iter()
+        .map(|row| row.into_iter().map(String::from).collect())
+        .collect::<Vec<_>>();
+        let products = parse_products(&rows).unwrap();
+        assert_eq!(products.len(), 2);
+        assert_eq!(products[0].code, "001");
+        assert_eq!(products[0].description, "Peça de reposição");
+        assert_eq!(products[0].ean, "7898778850018");
+        assert_eq!(products[1].ean, "7891234567895");
+    }
+
+    #[test]
+    fn invalid_downloads_and_missing_columns_are_rejected() {
+        assert!(products_from_bytes(b"<html>Login required</html>".to_vec()).is_err());
+        assert!(parse_products(&[]).is_err());
+        let rows = vec![vec!["codigo".into(), "descricao".into()]];
+        assert!(parse_products(&rows).unwrap_err().contains("aplicacao"));
+    }
 }

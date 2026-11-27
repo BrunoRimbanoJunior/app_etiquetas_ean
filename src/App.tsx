@@ -1,19 +1,14 @@
 import { useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
-import { FilePicker } from "./components/FilePicker";
+import { ToolsMenu } from "./components/ToolsMenu";
+import { useProductSync } from "./hooks/useProductSync";
 import { LabelEditor } from "./components/LabelEditor";
 import { LabelPreview } from "./components/LabelPreview";
 import { OrderItemsInput } from "./components/OrderItemsInput";
 import { isValidEan13 } from "./lib/ean13";
-import type { ImportState, Label, LabelSettings, OrderItem, Product } from "./types";
+import type { ImportState, Label, LabelSettings, OrderItem } from "./types";
 import "./App.css";
-
-const emptyProducts: ImportState<Product> = {
-  fileName: "",
-  rows: [],
-  error: "",
-};
 
 const emptyOrders: ImportState<OrderItem> = {
   fileName: "",
@@ -55,30 +50,10 @@ async function chooseSpreadsheet() {
 }
 
 function App() {
-  const [products, setProducts] = useState<ImportState<Product>>(emptyProducts);
+  const products = useProductSync();
   const [orders, setOrders] = useState<ImportState<OrderItem>>(emptyOrders);
   const [settings, setSettings] = useState<LabelSettings>(defaultLabelSettings);
-  const [isLoadingProducts, setIsLoadingProducts] = useState(false);
   const [isLoadingOrders, setIsLoadingOrders] = useState(false);
-
-  async function selectProductsFile() {
-    const path = await chooseSpreadsheet();
-    if (!path) return;
-
-    setIsLoadingProducts(true);
-    try {
-      const rows = await invoke<Product[]>("import_products", { path });
-      setProducts({ fileName: fileNameFromPath(path), rows, error: "" });
-    } catch (error) {
-      setProducts({
-        fileName: fileNameFromPath(path),
-        rows: [],
-        error: String(error || "Erro ao importar produtos."),
-      });
-    } finally {
-      setIsLoadingProducts(false);
-    }
-  }
 
   async function selectOrdersFile() {
     const path = await chooseSpreadsheet();
@@ -148,26 +123,39 @@ function App() {
           <p className="eyebrow">Gerador de Etiquetas</p>
           <h1>EAN-13</h1>
         </div>
-        <button 
-          type="button" 
-          disabled={!canPrint} 
-          onClick={() => window.print()}
-          className="print-button"
-        >
-          🖨️ Imprimir
-        </button>
+        <div className="toolbar-actions">
+          <ToolsMenu isUpdating={products.isLoading} onRefresh={() => void products.refresh()} />
+          <button
+            type="button"
+            disabled={!canPrint}
+            onClick={() => window.print()}
+            className="print-button"
+          >
+            🖨️ Imprimir
+          </button>
+        </div>
       </section>
 
-      <section className="import-grid" aria-label="Importacao de planilhas">
-        <FilePicker
-          title="Cadastro de Produtos"
-          description="Colunas: codigo, descricao, aplicacao, ean/gtin"
-          fileName={products.fileName}
-          error={products.error}
-          onSelect={selectProductsFile}
-          isLoading={isLoadingProducts}
-          count={products.rows.length}
-        />
+      <section className="import-grid" aria-label="Dados de produtos e pedidos">
+        <section className={`product-source ${products.error ? "error" : ""}`} aria-label="Cadastro de Produtos" aria-busy={products.isLoading}>
+          <h3>Cadastro de Produtos</h3>
+          <p>Atualização automática pela planilha Google ao abrir o aplicativo.</p>
+          <div className="product-sync-status" role="status" aria-live="polite">
+            <strong>{products.isLoading ? "Atualizando dados…" : products.error ? "Atualização não concluída" : "Dados atualizados"}</strong>
+            <span>{products.rows.length} produto(s) disponível(is)</span>
+            {products.updatedAt && (
+              <span>Última atualização: {new Date(products.updatedAt).toLocaleString("pt-BR")}</span>
+            )}
+          </div>
+          <p className="sync-help">Para atualizar agora, use Ferramentas → Atualizar Dados.</p>
+          {products.error && (
+            <div className="order-input-error" role="alert">
+              <p>{products.error}</p>
+              <p>{products.rows.length > 0 ? "Você pode continuar usando os últimos dados carregados." : "Conecte-se à internet e use Atualizar Dados para carregar o cadastro."}</p>
+            </div>
+          )}
+          {products.warning && <p className="sync-warning" role="alert">{products.warning}</p>}
+        </section>
         <OrderItemsInput
           fileName={orders.fileName}
           rows={orders.rows}
@@ -232,7 +220,7 @@ function App() {
           <div className="empty-state-content">
             <p className="empty-state-icon">📋</p>
             <h3>Pronto para gerar etiquetas?</h3>
-            <p>Importe o cadastro de produtos e informe os itens por planilha ou digitacao manual.</p>
+            <p>{products.rows.length > 0 ? "Informe os itens por planilha ou digitação manual para gerar as etiquetas." : "Aguarde o cadastro do Google e informe os itens por planilha ou digitação manual."}</p>
           </div>
         </section>
       )}
